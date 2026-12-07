@@ -13,6 +13,11 @@ import {
   encontrarCarrierMasBarato,
   encontrarCarrierMasCaro,
 } from './utils/transformations';
+import {
+  filtrarSolicitudesValidas,
+  validarCarrier,
+  validarSolicitud,
+} from './utils/validations';
 
 // Colecciones
 console.log('Carriers de España:', filtrarCarriersPorPais(carriers, 'España').map((c) => c.nombre));
@@ -45,3 +50,19 @@ console.log('Más barato:', encontrarCarrierMasBarato(carriers)?.nombre);
 console.log('Más caro:', encontrarCarrierMasCaro(carriers)?.nombre);
 console.log('Promedio con lista vacía:', promediarTasaEntregaATiempo([]));
 console.log('Más barato con lista vacía:', encontrarCarrierMasBarato([]));
+
+// Validaciones
+solicitudes.forEach((solicitud) => {
+  const resultado = validarSolicitud(solicitud);
+  console.log(
+    `${solicitud.nombreEmpresa}: válida=${resultado.esValido}, errores=${resultado.errores.length}, advertencias=${resultado.advertencias.length}`,
+  );
+});
+console.log('Errores de la solicitud inválida:', validarSolicitud(solicitudes[6]).errores);
+console.log('Advertencia de Nube Ropa:', validarSolicitud(solicitudes[1]).advertencias);
+console.log('Solicitudes válidas:', filtrarSolicitudesValidas(solicitudes).length);
+console.log('Carriers del sample válidos:', carriers.every((c) => validarCarrier(c).esValido));
+console.log(
+  'Carrier inválido:',
+  validarCarrier({ id: 0, nombre: '', paises: [], costoPorKg: -1, tasaEntregaATiempo: 120 }).errores,
+);
