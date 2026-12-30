@@ -26,11 +26,12 @@ src/
 ## Entidades
 
 - **SolicitudInformacion:** campos, opciones y reglas tomados del formulario del `docs/briefings/hito1-sitio-web.md` (Hito 1).
-- **Carrier:** transportistas del briefing (UPS, FedEx, DHL, MRW, SEUR). Se agregaron `costoPorKg` y `tasaEntregaATiempo` porque `CONTEXT.md` indica que hoy no existen datos de tasa de entrega a tiempo ni coste por kg, y los reportes de agregación necesitan campos numéricos.
+- **Product, Shipment, Carrier e InventoryMovement:** modeladas con los nombres, campos y tipos del briefing del Hito 2 (`docs/briefings/hito2-utilidades.md`).
 
 ## Decisiones
 
 - Las funciones son puras: devuelven arrays nuevos y no modifican sus entradas.
-- Las búsquedas devuelven el índice, o `-1` si no encuentran el elemento.
-- Con listas vacías: el promedio devuelve `0` y el máximo y el mínimo devuelven `undefined`.
+- `binarySearchProductByWeight` devuelve el índice o `-1`; `findProductBySKU` y `findShipmentById` devuelven el elemento o `null`.
+- Con listas vacías: el promedio devuelve `0`; el máximo, el mínimo y `selectBestCarrier` devuelven `null`.
+- `selectBestCarrier` aplica la regla literal del briefing (puntaje mínimo 50 y luego menor costo), por lo que puede elegir un transportista que no opera en el país de destino.
 - La advertencia de bajo volumen (`0-100` en Moda, Electrónica o Cosmética) no invalida la solicitud: se informa aparte en `advertencias`.
