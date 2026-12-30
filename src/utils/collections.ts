@@ -1,9 +1,11 @@
 import type {
   Carrier,
-  Pais,
+  Product,
+  ProductCategory,
   SolicitudInformacion,
   TipoProducto,
   VolumenMensual,
+  WarehouseLocation,
 } from '../types/models';
 
 export type DireccionOrden = 'asc' | 'desc';
@@ -13,40 +15,24 @@ export interface CriterioOrden<T> {
   direccion: DireccionOrden;
 }
 
-export interface CriteriosCarrier {
-  pais?: Pais;
-  costoMin?: number;
-  costoMax?: number;
-  tasaMinima?: number;
-}
-
 // ---- Filtros ----
 
-export function filtrarCarriers(
-  carriers: Carrier[],
-  criterios: CriteriosCarrier,
-): Carrier[] {
-  const { pais, costoMin, costoMax, tasaMinima } = criterios;
-
-  return carriers.filter(
-    (carrier) =>
-      (pais === undefined || carrier.paises.includes(pais)) &&
-      (costoMin === undefined || carrier.costoPorKg >= costoMin) &&
-      (costoMax === undefined || carrier.costoPorKg <= costoMax) &&
-      (tasaMinima === undefined || carrier.tasaEntregaATiempo >= tasaMinima),
-  );
+export function filterProductsByWarehouse(
+  products: Product[],
+  warehouse: WarehouseLocation,
+): Product[] {
+  return products.filter((product) => product.warehouse === warehouse);
 }
 
-export function filtrarCarriersPorPais(carriers: Carrier[], pais: Pais): Carrier[] {
-  return filtrarCarriers(carriers, { pais });
+export function filterProductsByCategory(
+  products: Product[],
+  category: ProductCategory,
+): Product[] {
+  return products.filter((product) => product.category === category);
 }
 
-export function filtrarCarriersPorRangoDeCosto(
-  carriers: Carrier[],
-  costoMin: number,
-  costoMax: number,
-): Carrier[] {
-  return filtrarCarriers(carriers, { costoMin, costoMax });
+export function filterLowStockProducts(products: Product[]): Product[] {
+  return products.filter((product) => product.stockQuantity <= product.minStockThreshold);
 }
 
 export function filtrarSolicitudesPorTipoProducto(
@@ -97,4 +83,12 @@ export function ordenarPor<T>(
   direccion: DireccionOrden,
 ): T[] {
   return ordenarPorVariosCriterios(items, [{ campo, direccion }]);
+}
+
+export function sortProductsByStock(products: Product[], order: DireccionOrden): Product[] {
+  return ordenarPor(products, 'stockQuantity', order);
+}
+
+export function sortCarriersByReliability(carriers: Carrier[], order: DireccionOrden): Carrier[] {
+  return ordenarPor(carriers, 'onTimeRate', order);
 }
