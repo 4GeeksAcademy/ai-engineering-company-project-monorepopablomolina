@@ -1,68 +1,112 @@
-import { carriers, solicitudes } from './data/sample';
 import {
-  filtrarCarriersPorPais,
-  filtrarCarriersPorRangoDeCosto,
+  sampleCarriers,
+  sampleMovements,
+  sampleProducts,
+  sampleShipment,
+  sampleShipments,
+  solicitudes,
+} from './data/sample';
+import {
+  filterLowStockProducts,
+  filterProductsByCategory,
+  filterProductsByWarehouse,
   ordenarPor,
   ordenarPorVariosCriterios,
+  sortCarriersByReliability,
+  sortProductsByStock,
 } from './utils/collections';
-import { busquedaLineal, busquedaBinaria } from './utils/search';
 import {
+  binarySearchProductByWeight,
+  findProductBySKU,
+  findShipmentById,
+} from './utils/search';
+import {
+  calculateAverageShipmentDistance,
+  calculateShippingCost,
+  calculateTotalInventoryValue,
   contarSolicitudesPorTipoProducto,
-  sumarCostosPorKg,
-  promediarTasaEntregaATiempo,
-  encontrarCarrierMasBarato,
-  encontrarCarrierMasCaro,
+  countProductsByCategory,
+  findHighestStockProduct,
+  findLowestStockProduct,
+  findTopCarriers,
+  groupShipmentsByStatus,
+  scoreCarrierForShipment,
+  selectBestCarrier,
 } from './utils/transformations';
 import {
-  filtrarSolicitudesValidas,
-  validarCarrier,
   validarSolicitud,
+  validateCarrier,
+  validateProduct,
+  validateShipment,
 } from './utils/validations';
 
-// Colecciones
-console.log('Carriers de España:', filtrarCarriersPorPais(carriers, 'España').map((c) => c.nombre));
-console.log('Costo entre 6 y 10:', filtrarCarriersPorRangoDeCosto(carriers, 6, 10).map((c) => c.nombre));
-console.log('Ids ordenados:', ordenarPor(carriers, 'id', 'asc').map((c) => c.id));
+console.log('=== Colecciones ===');
+console.log('En Los Angeles:', filterProductsByWarehouse(sampleProducts, 'Los Angeles').map((p) => p.sku));
+console.log('Electronics:', filterProductsByCategory(sampleProducts, 'Electronics').map((p) => p.sku));
+console.log('Stock bajo:', filterLowStockProducts(sampleProducts).map((p) => p.sku));
+console.log('Por stock asc:', sortProductsByStock(sampleProducts, 'asc').map((p) => p.stockQuantity));
+console.log('Por stock desc:', sortProductsByStock(sampleProducts, 'desc').map((p) => p.stockQuantity));
+console.log('Carriers por confiabilidad:', sortCarriersByReliability(sampleCarriers, 'desc').map((c) => c.name));
 console.log(
-  'Por tasa desc y costo asc:',
-  ordenarPorVariosCriterios(carriers, [
-    { campo: 'tasaEntregaATiempo', direccion: 'desc' },
-    { campo: 'costoPorKg', direccion: 'asc' },
-  ]).map((c) => c.nombre),
+  'Por almacén y stock desc:',
+  ordenarPorVariosCriterios(sampleProducts, [
+    { campo: 'warehouse', direccion: 'asc' },
+    { campo: 'stockQuantity', direccion: 'desc' },
+  ]).map((p) => p.sku),
 );
-console.log('Primer carrier original:', carriers[0].nombre);
+console.log('El original no cambia:', sampleProducts.map((p) => p.stockQuantity));
 
-// Búsquedas
-const ordenados = ordenarPor(carriers, 'id', 'asc');
-console.log('Lineal SEUR:', busquedaLineal(carriers, (c) => c.nombre === 'SEUR'));
-console.log('Lineal inexistente:', busquedaLineal(carriers, (c) => c.nombre === 'Inexistente'));
-console.log('Binaria id 1:', busquedaBinaria(ordenados, 1));
-console.log('Binaria id 7:', busquedaBinaria(ordenados, 7));
-console.log('Binaria id 4:', busquedaBinaria(ordenados, 4));
-console.log('Binaria id 99:', busquedaBinaria(ordenados, 99));
-console.log('Binaria array vacío:', busquedaBinaria([], 1));
+console.log('\n=== Búsquedas ===');
+const productosPorPeso = ordenarPor(sampleProducts, 'weightKg', 'asc');
+console.log('SKU en minúsculas:', findProductBySKU(sampleProducts, 'shoe-blk-42')?.name);
+console.log('SKU inexistente:', findProductBySKU(sampleProducts, 'NO-EXISTE'));
+console.log('Envío por id:', findShipmentById(sampleShipments, 'SH-2024-8823')?.destination.city);
+console.log('Envío inexistente:', findShipmentById(sampleShipments, 'SH-0'));
+console.log('Binaria 2.3 kg:', binarySearchProductByWeight(productosPorPeso, 2.3));
+console.log('Binaria 99 kg:', binarySearchProductByWeight(productosPorPeso, 99));
+console.log('Binaria lista vacía:', binarySearchProductByWeight([], 1));
 
-// Transformaciones
+console.log('\n=== Transportistas ===');
+const laptop = findProductBySKU(sampleProducts, sampleShipment.sku);
+if (laptop !== null) {
+  sampleCarriers.forEach((carrier) => {
+    const score = scoreCarrierForShipment(carrier, sampleShipment, laptop);
+    const cost = calculateShippingCost(sampleShipment, laptop, carrier);
+    console.log(`${carrier.name}: puntaje=${score}, costo=${cost} USD`);
+  });
+  const mejor = selectBestCarrier(sampleCarriers, sampleShipment, laptop);
+  console.log('Mejor transportista:', mejor?.carrier.name, mejor?.score, mejor?.cost);
+  console.log('Sin transportistas:', selectBestCarrier([], sampleShipment, laptop));
+}
+
+console.log('\n=== Reportes ===');
+console.log('Productos por categoría:', countProductsByCategory(sampleProducts));
+console.log('Valor del inventario:', calculateTotalInventoryValue(sampleProducts));
+console.log('Mayor stock:', findHighestStockProduct(sampleProducts)?.sku);
+console.log('Menor stock:', findLowestStockProduct(sampleProducts)?.sku);
+console.log('Menor stock lista vacía:', findLowestStockProduct([]));
+console.log('Distancia promedio:', calculateAverageShipmentDistance(sampleShipments));
+console.log('Distancia promedio lista vacía:', calculateAverageShipmentDistance([]));
+console.log(
+  'Envíos por estado:',
+  Object.entries(groupShipmentsByStatus(sampleShipments)).map(([estado, envios]) => `${estado}: ${envios.length}`),
+);
+console.log('Top transportistas:', findTopCarriers(sampleShipments, 2));
+console.log('Movimientos de inventario:', sampleMovements.map((m) => `${m.type} ${m.quantity} ${m.sku}`));
+
+console.log('\n=== Validaciones ===');
+console.log('Productos válidos:', sampleProducts.every((p) => validateProduct(p).valid));
+console.log('Envíos válidos:', sampleShipments.every((s) => validateShipment(s).valid));
+console.log('Carriers válidos:', sampleCarriers.every((c) => validateCarrier(c).valid));
+console.log('Producto inválido:', validateProduct({ ...sampleProducts[0], sku: '', weightKg: 101, unitCostUSD: 0 }));
+console.log('Envío inválido:', validateShipment({ ...sampleShipment, quantity: 0, declaredValueUSD: -1 }));
+console.log('Carrier inválido:', validateCarrier({ ...sampleCarriers[0], onTimeRate: 120, operatesIn: [] }));
+
+console.log('\n=== Solicitudes del Hito 1 ===');
 console.log('Solicitudes por tipo:', contarSolicitudesPorTipoProducto(solicitudes));
-console.log('Suma de costos:', sumarCostosPorKg(carriers));
-console.log('Promedio de tasa:', promediarTasaEntregaATiempo(carriers));
-console.log('Más barato:', encontrarCarrierMasBarato(carriers)?.nombre);
-console.log('Más caro:', encontrarCarrierMasCaro(carriers)?.nombre);
-console.log('Promedio con lista vacía:', promediarTasaEntregaATiempo([]));
-console.log('Más barato con lista vacía:', encontrarCarrierMasBarato([]));
-
-// Validaciones
 solicitudes.forEach((solicitud) => {
-  const resultado = validarSolicitud(solicitud);
+  const { esValido, errores, advertencias } = validarSolicitud(solicitud);
   console.log(
-    `${solicitud.nombreEmpresa}: válida=${resultado.esValido}, errores=${resultado.errores.length}, advertencias=${resultado.advertencias.length}`,
+    `${solicitud.nombreEmpresa}: válida=${esValido}, errores=${errores.length}, advertencias=${advertencias.length}`,
   );
 });
-console.log('Errores de la solicitud inválida:', validarSolicitud(solicitudes[6]).errores);
-console.log('Advertencia de Nube Ropa:', validarSolicitud(solicitudes[1]).advertencias);
-console.log('Solicitudes válidas:', filtrarSolicitudesValidas(solicitudes).length);
-console.log('Carriers del sample válidos:', carriers.every((c) => validarCarrier(c).esValido));
-console.log(
-  'Carrier inválido:',
-  validarCarrier({ id: 0, nombre: '', paises: [], costoPorKg: -1, tasaEntregaATiempo: 120 }).errores,
-);

@@ -1,4 +1,4 @@
-import type { Carrier } from '../types/models';
+import type { Product, Shipment } from '../types/models';
 
 export function busquedaLineal<T>(
   items: T[],
@@ -12,22 +12,33 @@ export function busquedaLineal<T>(
   return -1;
 }
 
-// Requiere que carriersOrdenados venga ordenado por id de menor a mayor.
-export function busquedaBinaria(
-  carriersOrdenados: Carrier[],
-  idBuscado: number,
+export function findProductBySKU(products: Product[], sku: string): Product | null {
+  const skuBuscado = sku.toLowerCase();
+  const indice = busquedaLineal(products, (product) => product.sku.toLowerCase() === skuBuscado);
+  return indice === -1 ? null : products[indice];
+}
+
+export function findShipmentById(shipments: Shipment[], id: string): Shipment | null {
+  const indice = busquedaLineal(shipments, (shipment) => shipment.id === id);
+  return indice === -1 ? null : shipments[indice];
+}
+
+// Requiere que sortedProducts venga ordenado por weightKg de menor a mayor.
+export function binarySearchProductByWeight(
+  sortedProducts: Product[],
+  targetWeight: number,
 ): number {
   let bajo = 0;
-  let alto = carriersOrdenados.length - 1;
+  let alto = sortedProducts.length - 1;
 
   while (bajo <= alto) {
     const medio = Math.floor((bajo + alto) / 2);
-    const idMedio = carriersOrdenados[medio].id;
+    const pesoMedio = sortedProducts[medio].weightKg;
 
-    if (idMedio === idBuscado) {
+    if (pesoMedio === targetWeight) {
       return medio;
     }
-    if (idMedio < idBuscado) {
+    if (pesoMedio < targetWeight) {
       bajo = medio + 1;
     } else {
       alto = medio - 1;

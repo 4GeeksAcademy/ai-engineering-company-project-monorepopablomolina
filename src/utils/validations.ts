@@ -1,9 +1,10 @@
 import type {
   Carrier,
-  Pais,
   PaisOperacion,
+  Product,
   RespuestaTresPL,
   ServicioInteres,
+  Shipment,
   SolicitudInformacion,
   TipoProducto,
   VolumenMensual,
@@ -15,6 +16,13 @@ export interface ResultadoValidacion {
   advertencias: string[];
 }
 
+export interface ValidationResult {
+  valid: boolean;
+  errors: string[];
+}
+
+const PESO_MAXIMO_KG = 100;
+const DIMENSION_MAXIMA_CM = 200;
 const MAX_CARACTERES_COMENTARIOS = 500;
 const PATRON_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PATRON_TELEFONO = /^\+\d{1,3}(?:[\s-]?\d){6,14}$/;
@@ -153,40 +161,60 @@ export function filtrarSolicitudesValidas(
   return solicitudes.filter((solicitud) => validarSolicitud(solicitud).esValido);
 }
 
-// ---- Reglas de Carrier ----
+// ---- Reglas del Hito 2 ----
 
-export function validarIdCarrier(id: number): string | null {
-  return Number.isInteger(id) && id > 0
-    ? null
-    : 'El id del carrier debe ser un entero positivo';
+function esMayorQueCero(valor: number): boolean {
+  return Number.isFinite(valor) && valor > 0;
 }
 
-export function validarNombreCarrier(nombre: string): string | null {
-  return nombre.trim().length > 0 ? null : 'El nombre del carrier no puede estar vacío';
+function esCeroOMayor(valor: number): boolean {
+  return Number.isFinite(valor) && valor >= 0;
 }
 
-export function validarPaisesCarrier(paises: Pais[]): string | null {
-  return paises.length > 0 ? null : 'El carrier debe operar en al menos un país';
+function esDimensionValida(valor: number): boolean {
+  return esMayorQueCero(valor) && valor <= DIMENSION_MAXIMA_CM;
 }
 
-export function validarCostoPorKg(costoPorKg: number): string | null {
-  return costoPorKg > 0 ? null : 'El costo por kg debe ser mayor que 0';
+function crearResultado(reglas: (string | null)[]): ValidationResult {
+  const errors = soloMensajes(reglas);
+  return { valid: errors.length === 0, errors };
 }
 
-export function validarTasaEntregaATiempo(tasa: number): string | null {
-  return tasa >= 0 && tasa <= 100
-    ? null
-    : 'La tasa de entrega a tiempo debe estar entre 0 y 100';
-}
+export function validateProduct(product: Product): ValidationResult {
+  const { lengthCm, widthCm, heightCm } = product.dimensions;
 
-export function validarCarrier(carrier: Carrier): ResultadoValidacion {
-  const errores = soloMensajes([
-    validarIdCarrier(carrier.id),
-    validarNombreCarrier(carrier.nombre),
-    validarPaisesCarrier(carrier.paises),
-    validarCostoPorKg(carrier.costoPorKg),
-    validarTasaEntregaATiempo(carrier.tasaEntregaATiempo),
+  return crearResultado([
+    product.sku.trim() !== '' ? null : 'sku no debe estar vacío',
+    esMayorQueCero(product.weightKg) && product.weightKg <= PESO_MAXIMO_KG
+      ? null
+      : 'weightKg debe ser mayor que 0 y menor o igual a 100',
+    esDimensionValida(lengthCm) ? null : 'lengthCm debe ser mayor que 0 y menor o igual a 200',
+    esDimensionValida(widthCm) ? null : 'widthCm debe ser mayor que 0 y menor o igual a 200',
+    esDimensionValida(heightCm) ? null : 'heightCm debe ser mayor que 0 y menor o igual a 200',
+    esCeroOMayor(product.stockQuantity) ? null : 'stockQuantity debe ser mayor o igual a 0',
+    esCeroOMayor(product.minStockThreshold) ? null : 'minStockThreshold debe ser mayor o igual a 0',
+    esMayorQueCero(product.unitCostUSD) ? null : 'unitCostUSD debe ser mayor que 0',
   ]);
+}
 
-  return { esValido: errores.length === 0, errores, advertencias: [] };
+export function validateShipment(shipment: Shipment): ValidationResult {
+  return crearResultado([
+    esMayorQueCero(shipment.quantity) ? null : 'quantity debe ser mayor que 0',
+    esMayorQueCero(shipment.declaredValueUSD) ? null : 'declaredValueUSD debe ser mayor que 0',
+    esCeroOMayor(shipment.destination.distanceKm) ? null : 'distanceKm debe ser mayor o igual a 0',
+  ]);
+}
+
+export function validateCarrier(carrier: Carrier): ValidationResult {
+  return crearResultado([
+    esCeroOMayor(carrier.baseRateUSD) ? null : 'baseRateUSD debe ser mayor o igual a 0',
+    esCeroOMayor(carrier.ratePerKgUSD) ? null : 'ratePerKgUSD debe ser mayor o igual a 0',
+    esCeroOMayor(carrier.ratePerKmUSD) ? null : 'ratePerKmUSD debe ser mayor o igual a 0',
+    esMayorQueCero(carrier.avgDeliveryDays) ? null : 'avgDeliveryDays debe ser mayor que 0',
+    esCeroOMayor(carrier.onTimeRate) && carrier.onTimeRate <= 100
+      ? null
+      : 'onTimeRate debe estar entre 0 y 100',
+    esMayorQueCero(carrier.maxWeightKg) ? null : 'maxWeightKg debe ser mayor que 0',
+    carrier.operatesIn.length > 0 ? null : 'operatesIn debe contener al menos 1 país',
+  ]);
 }
